@@ -211,7 +211,7 @@ class HotPickSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = HotPick
-        fields = ["id", "order", "kind", "city", "country", "brand", "note", "series", "piece"]
+        fields = ["id", "order", "kind", "city", "country", "brand", "note", "latitude", "longitude", "series", "piece"]
 
     def get_kind(self, obj):
         return "series" if obj.series_id else "piece"

@@ -408,12 +408,26 @@ class SeriesItem(models.Model):
         return f"{self.series.name} #{self.order}: {self.piece.title}"
 
 
+def _geocode(city, country):
+    import json, urllib.parse, urllib.request
+    q = urllib.parse.urlencode({"q": f"{city}, {country}", "format": "json", "limit": 1})
+    req = urllib.request.Request(
+        "https://nominatim.openstreetmap.org/search?" + q,
+        headers={"User-Agent": "musings-magazine/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=5) as r:
+        data = json.load(r)
+    return (float(data[0]["lat"]), float(data[0]["lon"])) if data else None
+
+
 class HotPick(models.Model):
     """Either a whole series OR a single piece (article/video/audio/etc)."""
     series = models.ForeignKey(Series, on_delete=models.CASCADE, null=True, blank=True, related_name="hot_picks")
     piece = models.ForeignKey(ContentPiece, on_delete=models.CASCADE, null=True, blank=True, related_name="hot_picks")
     brand = models.CharField(max_length=80, blank=True, help_text="Small label above the title, e.g. National Geographic")
     note = models.CharField(max_length=250, blank=True, help_text="Pink line under the title")
+    latitude = models.FloatField(null=True, blank=True, help_text="Auto-filled from city and country when left blank")
+    longitude = models.FloatField(null=True, blank=True, help_text="Auto-filled from city and country when left blank")
     city = models.CharField(max_length=80, blank=True, help_text="Big text on the left, e.g. Mumbai")
     country = models.CharField(max_length=80, blank=True, help_text="Small text under the city, e.g. India")
     order = models.PositiveIntegerField(default=0, help_text="Lower shows first")
@@ -426,6 +440,16 @@ class HotPick(models.Model):
         from django.core.exceptions import ValidationError
         if bool(self.series_id) == bool(self.piece_id):
             raise ValidationError("Choose either a series or a piece, not both and not neither.")
+
+    def save(self, *args, **kwargs):
+        if self.city and (self.latitude is None or self.longitude is None):
+            try:
+                hit = _geocode(self.city, self.country)
+                if hit:
+                    self.latitude, self.longitude = hit
+            except Exception:
+                pass  # never block saving because the lookup failed
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Hot pick #{self.order}: {self.series or self.piece}"
