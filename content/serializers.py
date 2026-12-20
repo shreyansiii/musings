@@ -175,3 +175,43 @@ class NewsletterSubscriberSerializer(serializers.Serializer):
 #             subscriber.is_active = True
 #             subscriber.save()
 #         return subscriber
+
+
+# =====================  SERIES + HOT PICKS  =====================
+from .models import Series, HotPick
+
+
+class SeriesBriefSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Series
+        fields = ["id", "name", "slug", "description", "cover_image"]
+
+
+class SeriesSerializer(SeriesBriefSerializer):
+    pieces = serializers.SerializerMethodField()
+    count = serializers.SerializerMethodField()
+
+    class Meta(SeriesBriefSerializer.Meta):
+        fields = SeriesBriefSerializer.Meta.fields + ["order", "count", "pieces"]
+
+    def _published(self, obj):
+        return [i.piece for i in obj.items.all() if i.piece.status == "published"]
+
+    def get_pieces(self, obj):
+        return ContentPieceListSerializer(self._published(obj), many=True, context=self.context).data
+
+    def get_count(self, obj):
+        return len(self._published(obj))
+
+
+class HotPickSerializer(serializers.ModelSerializer):
+    kind = serializers.SerializerMethodField()
+    series = SeriesBriefSerializer(read_only=True)
+    piece = ContentPieceListSerializer(read_only=True)
+
+    class Meta:
+        model = HotPick
+        fields = ["id", "order", "kind", "city", "country", "brand", "note", "series", "piece"]
+
+    def get_kind(self, obj):
+        return "series" if obj.series_id else "piece"

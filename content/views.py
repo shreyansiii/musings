@@ -423,3 +423,35 @@ def performance_check(request):
 #                 {"error": "Could not send message. Please try again."},
 #                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
 #             )
+
+
+# =====================  SERIES + HOT PICKS  =====================
+from django.db.models import Prefetch
+from .models import Series, SeriesItem, HotPick
+from .serializers import SeriesSerializer, HotPickSerializer
+
+
+class SeriesViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = SeriesSerializer
+    lookup_field = "slug"
+    pagination_class = None
+
+    def get_queryset(self):
+        items = SeriesItem.objects.select_related(
+            "piece", "piece__author", "piece__genre"
+        ).order_by("order", "id")
+        return (Series.objects.filter(is_active=True)
+                .prefetch_related(Prefetch("items", queryset=items))
+                .order_by("order", "id"))
+
+
+class HotPickViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = HotPickSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return (HotPick.objects.filter(is_active=True)
+                .filter(Q(piece__isnull=True) | Q(piece__status="published"))
+                .filter(Q(series__isnull=True) | Q(series__is_active=True))
+                .select_related("series", "piece", "piece__author", "piece__genre")
+                .order_by("order", "id"))

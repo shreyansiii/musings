@@ -113,3 +113,30 @@ admin.site.register(Comment)
 # admin.site.register(Author)
 # admin.site.register(Issue)
 # admin.site.register(Comment)
+
+
+# =====================  SERIES + HOT PICKS  =====================
+from .models import Series, SeriesItem, HotPick
+
+
+class SeriesItemInline(admin.TabularInline):
+    model = SeriesItem
+    extra = 1
+
+
+@admin.register(Series)
+class SeriesAdmin(admin.ModelAdmin):
+    list_display = ("name", "order", "is_active", "article_count")
+    list_editable = ("order", "is_active")
+    prepopulated_fields = {"slug": ("name",)}
+    inlines = [SeriesItemInline]
+
+    def article_count(self, obj):
+        return obj.items.count()
+
+
+@admin.register(HotPick)
+class HotPickAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "city", "country", "brand", "order", "is_active")
+    list_editable = ("order", "is_active")
+    ordering = ("order", "id")
